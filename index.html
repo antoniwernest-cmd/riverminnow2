@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Riverminnow — Inline Drop (10 Pages)</title>
+<style>
+  :root {
+    --bg:#f6f7fb; --card:#ffffff; --ink:#1b1f2a; --muted:#5b6273;
+    --line:#d9dce6; --accent:#2b59c3; --pad:#eef1fb;
+  }
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:Century Gothic, Arial, sans-serif;}
+  .wrap{max-width:1180px;margin:0 auto;padding:16px;}
+  h1{margin:0;font-size:22px;}
+  .sub{color:var(--muted);font-size:14px;margin-top:4px;}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  label{font-size:14px;color:var(--muted);}
+  input,select{font-family:Century Gothic, Arial, sans-serif;font-size:16px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:#fff;}
+  .pill{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px;}
+  button{font-family:Century Gothic, Arial, sans-serif;font-size:16px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:#fff;cursor:pointer;}
+  button:hover{border-color:#b9bfd2;}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent);}
+  button.active{background:#111827;color:#fff;border-color:#111827;}
+  button:disabled{opacity:.45;cursor:not-allowed;}
+  .layout{display:grid;grid-template-columns:380px 1fr;gap:14px;margin-top:12px;}
+  @media (max-width: 980px){.layout{grid-template-columns:1fr;}}
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px;}
+  .panelTitle{font-weight:700;margin:0 0 8px 0;}
+  .hint{color:var(--muted);font-size:13px;margin:0 0 8px 0;}
+  .bank{display:flex;flex-wrap:wrap;gap:10px;min-height:120px;padding:10px;border-radius:14px;background:var(--pad);border:1px dashed #c7cce0;}
+  .tile{display:inline-flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;box-shadow:0 1px 0 rgba(0,0,0,.03);}
+  .tile.dragging{opacity:.6;}
+  .tile_badge{font-size:20px;line-height:1;}
+  .tile_word{font-size:20px;line-height:1.1;font-weight:700;}
+  .gridScroll{max-height:560px;overflow:auto;padding-right:4px;}
+  .sentenceRow{font-size:20px;line-height:1.5;margin:14px 0;}
+  .num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:12px;background:var(--pad);font-weight:700;margin-right:10px;}
+  .blank{display:inline-flex;align-items:center;justify-content:flex-start;min-width:140px;min-height:44px;
+         border-bottom:3px solid #2b2f3a;margin:0 6px;padding:2px 6px;vertical-align:baseline;border-radius:10px;}
+  .blank.over{background:#dbeafe;}
+  .blank .tile{box-shadow:none;}
+  #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:14px;background:#111827;color:#fff;
+         padding:10px 14px;border-radius:12px;font-size:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);
+         opacity:0;pointer-events:none;transition:opacity .2s ease}
+  #toast.show{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div>
+    <h1>Riverminnow</h1>
+    <div class="sub">Drag a word directly into the blank inside each sentence.</div>
+  </div>
+
+  <form name="riverminnow" method="POST" data-netlify="true" netlify-honeypot="bot-field">
+    <input type="hidden" name="form-name" value="riverminnow" />
+    <p style="display:none">
+      <label>Don’t fill this out: <input name="bot-field" /></label>
+    </p>
+
+    <div class="row">
+      <div class="pill">
+        <label for="student_id">Student ID</label>
+        <input id="student_id" name="student_id" type="text" autocomplete="off" />
+      </div>
+
+      <div class="pill">
+        <label for="tree_name">Tree Name</label>
+        <select id="tree_name" name="tree_name">
+          <option value="">Select</option>
+          <option>Maple</option><option>Oak</option><option>Pine</option><option>Birch</option><option>Spruce</option>
+          <option>Cedar</option><option>Willow</option><option>Cherry</option><option>Apple</option><option>Rowan</option>
+        </select>
+      </div>
+
+      <div class="pill">
+        <label for="date_field">Date</label>
+        <input id="date_field" name="date" type="date" />
+      </div>
+
+      <button type="button" id="submit_btn_top" class="primary">Submit</button>
+    </div>
+
+    <input type="hidden" name="student_score" id="student_score" value="" />
+    <input type="hidden" name="correct_count" id="correct_count" value="" />
+    <input type="hidden" name="incorrect_count" id="incorrect_count" value="" />
+    <input type="hidden" name="attempted_count" id="attempted_count" value="" />
+
+    <div class="controls">
+      <button type="button" id="prevPage">◀ Prev</button>
+      <div id="pageButtons" style="display:flex;gap:6px;flex-wrap:wrap;"></div>
+      <button type="button" id="nextPage">Next ▶</button>
+      <button type="button" id="resetPage">Reset Page</button>
+      <button type="button" id="resetAll">Reset All</button>
+      <div class="pill" style="margin-left:auto;">
+        <div id="pageLabel">Page</div>
+      </div>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <p class="panelTitle">Word Bank</p>
+        <p class="hint">Drag a word into a blank. Drag a word back to the bank to clear it.</p>
+        <div id="bank" class="bank"></div>
+      </div>
+
+      <div class="panel">
+        <p class="panelTitle">Sentences</p>
+        <div class="gridScroll">
+          <div id="sentences"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="controls" style="margin-top:14px;">
+      <button type="button" id="submit_btn" class="primary">Submit</button>
+    </div>
+  </form>
+</div>
+
+<div id="toast" aria-live="polite"></div>
+
+<script>
+const pages = [
+  [
+    { sentence: "I peeled a ripe ____ at lunch.", answer: "banana", emoji: "🍌" },
+    { sentence: "We sliced a juicy ____ for snack.", answer: "orange", emoji: "🍊" },
+    { sentence: "I bit into a sweet ____ after school.", answer: "grape", emoji: "🍇" },
+    { sentence: "I crunched a red ____ during reading time.", answer: "apple", emoji: "🍎" },
+    { sentence: "I poured cold ____ into my bottle.", answer: "water", emoji: "💧" },
+    { sentence: "I drank warm ____ on a chilly day.", answer: "cocoa", emoji: "☕" },
+    { sentence: "I packed my ____ into my bag.", answer: "lunch", emoji: "🥪" },
+    { sentence: "I opened my ____ and started to read.", answer: "book", emoji: "📘" }
+  ],
+  [
+    { sentence: "The ____ rolled across the gym floor.", answer: "ball", emoji: "⚽" },
+    { sentence: "I kicked the ____ into the net.", answer: "soccer", emoji: "🥅" },
+    { sentence: "I tied my ____ before running outside.", answer: "shoes", emoji: "👟" },
+    { sentence: "My ____ kept my head warm.", answer: "toque", emoji: "🧢" },
+    { sentence: "The ____ stopped at the crosswalk.", answer: "bus", emoji: "🚌" },
+    { sentence: "The ____ waited for the green light.", answer: "car", emoji: "🚗" },
+    { sentence: "I rang my ____ bell on the trail.", answer: "bike", emoji: "🚲" },
+    { sentence: "I zipped my ____ before leaving.", answer: "jacket", emoji: "🧥" }
+  ],
+  [
+    { sentence: "I wrote my name with a ____.", answer: "pencil", emoji: "✏️" },
+    { sentence: "I erased a mistake with an ____.", answer: "eraser", emoji: "🧼" },
+    { sentence: "I cut paper with ____.", answer: "scissors", emoji: "✂️" },
+    { sentence: "I glued the pieces with ____.", answer: "glue", emoji: "🧴" },
+    { sentence: "The ____ showed twelve o’clock.", answer: "clock", emoji: "🕛" },
+    { sentence: "I measured the desk with a ____.", answer: "ruler", emoji: "📏" },
+    { sentence: "I drew a circle with a ____.", answer: "compass", emoji: "🧭" },
+    { sentence: "I coloured the picture with a ____.", answer: "marker", emoji: "🖊️" }
+  ],
+  [
+    { sentence: "A tiny ____ crawled on the leaf.", answer: "bug", emoji: "🐞" },
+    { sentence: "The ____ hopped near the pond.", answer: "frog", emoji: "🐸" },
+    { sentence: "A bright ____ fluttered by.", answer: "butterfly", emoji: "🦋" },
+    { sentence: "The ____ flew over the field.", answer: "bird", emoji: "🐦" },
+    { sentence: "The ____ swam under the dock.", answer: "fish", emoji: "🐟" },
+    { sentence: "The ____ slept in the barn.", answer: "horse", emoji: "🐴" },
+    { sentence: "The ____ wagged its tail.", answer: "dog", emoji: "🐶" },
+    { sentence: "The ____ purred softly.", answer: "cat", emoji: "🐱" }
+  ],
+  [
+    { sentence: "The ____ fell from the sky.", answer: "snow", emoji: "❄️" },
+    { sentence: "A strong ____ pushed the clouds.", answer: "wind", emoji: "💨" },
+    { sentence: "A loud ____ shook the windows.", answer: "thunder", emoji: "🌩️" },
+    { sentence: "Bright ____ flashed in the distance.", answer: "lightning", emoji: "⚡" },
+    { sentence: "The ____ covered the sidewalk.", answer: "ice", emoji: "🧊" },
+    { sentence: "The ____ made puddles on the road.", answer: "rain", emoji: "🌧️" },
+    { sentence: "A warm ____ shone on our faces.", answer: "sun", emoji: "☀️" },
+    { sentence: "A round ____ appeared at night.", answer: "moon", emoji: "🌙" }
+  ],
+  [
+    { sentence: "I washed my hands with ____.", answer: "soap", emoji: "🧼" },
+    { sentence: "I brushed my teeth with a ____.", answer: "toothbrush", emoji: "🪥" },
+    { sentence: "I dried my hands with a ____.", answer: "towel", emoji: "🧻" },
+    { sentence: "I put my snack on a ____.", answer: "plate", emoji: "🍽️" },
+    { sentence: "I ate soup with a ____.", answer: "spoon", emoji: "🥄" },
+    { sentence: "I poured milk into a ____.", answer: "cup", emoji: "🥛" },
+    { sentence: "I opened the ____ to keep food cold.", answer: "fridge", emoji: "🧊" },
+    { sentence: "I baked bread in the ____.", answer: "oven", emoji: "🔥" }
+  ],
+  [
+    { sentence: "We went to the ____ to borrow books.", answer: "library", emoji: "📚" },
+    { sentence: "The ____ rang at the end of class.", answer: "bell", emoji: "🔔" },
+    { sentence: "I sat at my ____ to work quietly.", answer: "desk", emoji: "🪑" },
+    { sentence: "The teacher wrote on the ____.", answer: "board", emoji: "🧑‍🏫" },
+    { sentence: "We walked to the ____ for recess.", answer: "playground", emoji: "🛝" },
+    { sentence: "We lined up by the ____.", answer: "door", emoji: "🚪" },
+    { sentence: "I hung my coat in the ____.", answer: "closet", emoji: "🧥" },
+    { sentence: "I drank from the ____.", answer: "fountain", emoji: "🚰" }
+  ],
+  [
+    { sentence: "The ____ ran along the sidewalk.", answer: "runner", emoji: "🏃" },
+    { sentence: "The ____ scored a point.", answer: "team", emoji: "🏅" },
+    { sentence: "I held the ____ for balance.", answer: "rail", emoji: "🛤️" },
+    { sentence: "The ____ crossed the street slowly.", answer: "pedestrian", emoji: "🚶" },
+    { sentence: "The ____ kept cars safe.", answer: "seatbelt", emoji: "🔒" },
+    { sentence: "The ____ turned red.", answer: "traffic", emoji: "🚦" },
+    { sentence: "The ____ showed the road.", answer: "map", emoji: "🗺️" },
+    { sentence: "The ____ pointed north.", answer: "compass", emoji: "🧭" }
+  ],
+  [
+    { sentence: "We planted a ____ in the soil.", answer: "seed", emoji: "🌱" },
+    { sentence: "The ____ grew tall in the garden.", answer: "plant", emoji: "🪴" },
+    { sentence: "A pink ____ opened in spring.", answer: "flower", emoji: "🌸" },
+    { sentence: "A green ____ fell from the tree.", answer: "leaf", emoji: "🍃" },
+    { sentence: "The ____ had a strong trunk.", answer: "tree", emoji: "🌳" },
+    { sentence: "A small ____ sat on the branch.", answer: "squirrel", emoji: "🐿️" },
+    { sentence: "A busy ____ visited the flowers.", answer: "bee", emoji: "🐝" },
+    { sentence: "A shiny ____ spun a web.", answer: "spider", emoji: "🕷️" }
+  ],
+  [
+    { sentence: "I watched the ____ set over the lake.", answer: "sunset", emoji: "🌅" },
+    { sentence: "We put the lunch in a ____.", answer: "container", emoji: "🥡" },
+    { sentence: "I put my note in an ____.", answer: "envelope", emoji: "✉️" },
+    { sentence: "The ____ held all the pages together.", answer: "stapler", emoji: "📎" },
+    { sentence: "I heard the ____ on the roof.", answer: "rainstorm", emoji: "⛈️" },
+    { sentence: "We crossed the ____ to get home.", answer: "bridge", emoji: "🌉" },
+    { sentence: "The ____ opened with a key.", answer: "lock", emoji: "🔐" },
+    { sentence: "I turned on the ____ to see better.", answer: "lamp", emoji: "💡" }
+  ]
+];
+
+
+const pageSize = 8;
+let pageIndex = 0;
+let choices = Array(pages.length * pageSize).fill("");
+let pageTokens = [];
+let draggedTileId = null;
+
+const bankEl = document.getElementById("bank");
+const sentencesEl = document.getElementById("sentences");
+const pageLabelEl = document.getElementById("pageLabel");
+const prevBtn = document.getElementById("prevPage");
+const nextBtn = document.getElementById("nextPage");
+const studentIdEl = document.getElementById("student_id");
+const treeNameEl = document.getElementById("tree_name");
+const dateEl = document.getElementById("date_field");
+const form = document.querySelector('form[name="riverminnow"]');
+
+// Smooth auto-scroll while dragging (gentle, non-jumpy)
+let isDragging = false;
+let lastClientY = null;
+let scrollRAF = null;
+const edgeMargin = 40;     // smaller activation zone
+const scrollSpeed = 6;     // gentle scroll speed
+
+function startAutoScroll(){
+  if(scrollRAF) return;
+  const tick = () => {
+    if(!isDragging){ scrollRAF = null; return; }
+    const sc = document.querySelector(".gridScroll");
+    if(sc && lastClientY !== null){
+      const r = sc.getBoundingClientRect();
+      // scroll inside the sentences panel first
+      if(lastClientY < r.top + edgeMargin){
+        sc.scrollTop -= scrollSpeed;
+      }else if(lastClientY > r.bottom - edgeMargin){
+        sc.scrollTop += scrollSpeed;
+      }else{
+        // if not near panel edge, allow gentle window scroll
+        const winEdge = 32;
+        if(lastClientY < winEdge){
+          window.scrollBy(0, -scrollSpeed);
+        }else if(lastClientY > (window.innerHeight - winEdge)){
+          window.scrollBy(0, scrollSpeed);
+        }
+      }
+    }
+    scrollRAF = requestAnimationFrame(tick);
+  };
+  scrollRAF = requestAnimationFrame(tick);
+}
+
+function stopAutoScroll(){
+  isDragging = false;
+  lastClientY = null;
+  if(scrollRAF){
+    cancelAnimationFrame(scrollRAF);
+    scrollRAF = null;
+  }
+}
+
+// Track pointer during drag
+document.addEventListener("dragover", (e) => {
+  if(!isDragging) return;
+  lastClientY = e.clientY;
+});
+
+
+function showToast(msg){
+  const t = document.getElementById("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 2400);
+}
+
+function clampPageIndex(){
+  if(pageIndex < 0) pageIndex = 0;
+  if(pageIndex > pages.length - 1) pageIndex = pages.length - 1;
+}
+
+function gi(pi, qi){ return (pi * pageSize) + qi; }
+
+function saveState(){
+  const state = { pageIndex, choices, student_id: studentIdEl.value, tree_name: treeNameEl.value, date: dateEl.value };
+  localStorage.setItem("riverminnow_inline_state", JSON.stringify(state));
+}
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem("riverminnow_inline_state");
+    if(!raw) return;
+    const s = JSON.parse(raw);
+    if(typeof s.pageIndex === "number") pageIndex = s.pageIndex;
+    if(Array.isArray(s.choices) && s.choices.length === pages.length * pageSize) choices = s.choices;
+    if(typeof s.student_id === "string") studentIdEl.value = s.student_id;
+    if(typeof s.tree_name === "string") treeNameEl.value = s.tree_name;
+    if(typeof s.date === "string") dateEl.value = s.date;
+  }catch(e){}
+}
+
+function makeTile(word, emoji, id){
+  const t = document.createElement("div");
+  t.className = "tile";
+  t.draggable = true;
+  t.dataset.word = word;
+  t.dataset.tileId = id;
+
+  const b = document.createElement("div");
+  b.className = "tile_badge";
+  b.textContent = emoji;
+
+  const w = document.createElement("div");
+  w.className = "tile_word";
+  w.textContent = word;
+
+  t.appendChild(b);
+  t.appendChild(w);
+
+  t.addEventListener("dragstart", (e) => {
+    isDragging = true;
+    startAutoScroll();
+    draggedTileId = t.dataset.tileId;
+    t.classList.add("dragging");
+    try{ e.dataTransfer.setData("text/plain", draggedTileId); }catch(err){}
+    e.dataTransfer.effectAllowed = "move";
+  });
+
+  t.addEventListener("dragend", () => {
+    stopAutoScroll();
+    draggedTileId = null;
+    t.classList.remove("dragging");
+  });
+
+  return t;
+}
+
+function ensurePageTokens(){
+  if(!Array.isArray(pageTokens)) pageTokens = [];
+  for(let pi=0; pi<pages.length; pi++){
+    if(!Array.isArray(pageTokens[pi]) || pageTokens[pi].length !== pages[pi].length){
+      pageTokens[pi] = pages[pi].map((q, idx) => makeTile(q.answer, q.emoji, "p"+pi+"t"+idx));
+    }
+  }
+}
+
+function getDraggedTile(){
+  if(!draggedTileId) return null;
+  const arr = pageTokens[pageIndex] || [];
+  for(let i=0;i<arr.length;i++){
+    if(arr[i].dataset.tileId === draggedTileId) return arr[i];
+  }
+  return null;
+}
+
+function clearChoiceForWordOnPage(word){
+  for(let qi=0; qi<pageSize; qi++){
+    const g = gi(pageIndex, qi);
+    if(choices[g] === word) choices[g] = "";
+  }
+}
+
+function buildPageButtons(){
+  const wrap = document.getElementById("pageButtons");
+  wrap.innerHTML = "";
+  for(let i=0;i<pages.length;i++){
+    const b = document.createElement("button");
+    b.type = "button";
+    b.textContent = String(i+1);
+    if(i === pageIndex) b.classList.add("active");
+    b.addEventListener("click", () => { pageIndex = i; clampPageIndex(); saveState(); render(); });
+    wrap.appendChild(b);
+  }
+}
+
+prevBtn.addEventListener("click", () => { pageIndex -= 1; clampPageIndex(); saveState(); render(); });
+nextBtn.addEventListener("click", () => { pageIndex += 1; clampPageIndex(); saveState(); render(); });
+
+// Reset buttons (SHIFT + confirm required)
+const resetPageBtn = document.getElementById("resetPage");
+const resetAllBtn = document.getElementById("resetAll");
+
+function requireShiftAndConfirm(actionLabel){
+  return function(e){
+    if(!e.shiftKey){
+      alert("Hold the SHIFT key and click again to " + actionLabel + ".");
+      return false;
+    }
+    return confirm("Are you sure you want to " + actionLabel + "?");
+  };
+}
+
+resetPageBtn.addEventListener("click", (e) => {
+  const ok = requireShiftAndConfirm("reset this page")(e);
+  if(!ok) return;
+  // clear just this page's choices
+  for(let qi=0; qi<pageSize; qi++){
+    choices[gi(pageIndex, qi)] = "";
+  }
+  saveState();
+  render();
+  showToast("Page reset.");
+});
+
+resetAllBtn.addEventListener("click", (e) => {
+  const ok = requireShiftAndConfirm("reset ALL pages")(e);
+  if(!ok) return;
+  choices = Array(pages.length * pageSize).fill("");
+  localStorage.removeItem("riverminnow_inline_state");
+  // keep student fields? clear as well (hard reset)
+  studentIdEl.value = "";
+  treeNameEl.value = "";
+  dateEl.value = "";
+  pageIndex = 0;
+  saveState();
+  render();
+  showToast("All pages reset.");
+});
+
+
+function makeBlankDropzone(qi){
+  const blank = document.createElement("span");
+  blank.className = "blank";
+  blank.dataset.qi = String(qi);
+
+  blank.addEventListener("dragover", (e) => {
+    const tile = getDraggedTile();
+    if(!tile) return;
+    e.preventDefault();
+    blank.classList.add("over");
+  });
+  blank.addEventListener("dragleave", () => blank.classList.remove("over"));
+  blank.addEventListener("drop", (e) => {
+    const tile = getDraggedTile();
+    if(!tile) return;
+    e.preventDefault();
+    blank.classList.remove("over");
+
+    const existing = blank.querySelector(".tile");
+    if(existing && existing !== tile){
+      bankEl.appendChild(existing);
+      clearChoiceForWordOnPage(existing.dataset.word);
+    }
+
+    blank.innerHTML = "";
+    blank.appendChild(tile);
+    choices[gi(pageIndex, qi)] = tile.dataset.word;
+    saveState();
+  });
+
+  return blank;
+}
+
+bankEl.addEventListener("dragover", (e) => {
+  const tile = getDraggedTile();
+  if(!tile) return;
+  e.preventDefault();
+});
+bankEl.addEventListener("drop", (e) => {
+  const tile = getDraggedTile();
+  if(!tile) return;
+  e.preventDefault();
+
+  bankEl.appendChild(tile);
+  clearChoiceForWordOnPage(tile.dataset.word);
+
+  const blanks = sentencesEl.querySelectorAll(".blank");
+  blanks.forEach(bl => {
+    const t = bl.querySelector(".tile");
+    if(t && t.dataset.tileId === tile.dataset.tileId){
+      bl.innerHTML = "";
+    }
+  });
+
+  saveState();
+});
+
+function render(){
+  clampPageIndex();
+  ensurePageTokens();
+  buildPageButtons();
+
+  pageLabelEl.textContent = "Page " + String(pageIndex + 1) + " of " + String(pages.length);
+  prevBtn.disabled = (pageIndex === 0);
+  nextBtn.disabled = (pageIndex === pages.length - 1);
+
+  bankEl.innerHTML = "";
+  pageTokens[pageIndex].forEach(t => bankEl.appendChild(t));
+
+  sentencesEl.innerHTML = "";
+  for(let qi=0; qi<pageSize; qi++){
+    const q = pages[pageIndex][qi];
+    const row = document.createElement("div");
+    row.className = "sentenceRow";
+
+    const num = document.createElement("span");
+    num.className = "num";
+    num.textContent = String(qi + 1);
+    row.appendChild(num);
+
+    const parts = q.sentence.split("____");
+    row.appendChild(document.createTextNode(parts[0] || ""));
+
+    const blank = makeBlankDropzone(qi);
+    row.appendChild(blank);
+
+    row.appendChild(document.createTextNode(parts[1] || ""));
+    sentencesEl.appendChild(row);
+
+    const chosen = choices[gi(pageIndex, qi)];
+    if(chosen){
+      const tile = pageTokens[pageIndex].find(t => t.dataset.word === chosen);
+      if(tile) blank.appendChild(tile);
+    }
+  }
+
+  const placed = new Set();
+  sentencesEl.querySelectorAll(".tile").forEach(t => placed.add(t.dataset.tileId));
+  Array.from(bankEl.querySelectorAll(".tile")).forEach(t => { if(placed.has(t.dataset.tileId)) t.remove(); });
+}
+
+function buildAssessmentHiddens(){
+  const old = form.querySelectorAll(".q_hidden");
+  old.forEach(el => el.remove());
+
+  let correctCount = 0;
+  let incorrectCount = 0;
+
+  for(let idx=0; idx<pages.length*pageSize; idx++){
+    const pi = Math.floor(idx / pageSize);
+    const qi = idx % pageSize;
+    const q = pages[pi][qi];
+
+    const qNum = idx + 1;
+    const qNumTxt = (qNum < 10) ? ("0" + String(qNum)) : String(qNum);
+
+    const student = choices[idx] || "";
+    const attempted = student !== "";
+    const isCorrect = attempted && (student === q.answer);
+    const result = attempted ? (isCorrect ? "1" : "0") : "";
+
+    if(attempted){
+      if(isCorrect) correctCount++;
+      else incorrectCount++;
+    }
+
+    const fields = [
+      ["q" + qNumTxt + "_sentence", q.sentence],
+      ["q" + qNumTxt + "_student", student],
+      ["q" + qNumTxt + "_correct", q.answer],
+      ["q" + qNumTxt + "_attempted", attempted ? "1" : "0"],
+      ["q" + qNumTxt + "_result", result]
+    ];
+
+    for(let f=0; f<fields.length; f++){
+      const h = document.createElement("input");
+      h.type = "hidden";
+      h.className = "q_hidden";
+      h.name = fields[f][0];
+      h.value = fields[f][1];
+      form.appendChild(h);
+    }
+  }
+
+  const attemptedCount = correctCount + incorrectCount;
+  const score = (attemptedCount === 0) ? 0 : (correctCount / attemptedCount);
+
+  document.getElementById("student_score").value = score.toFixed(3);
+  document.getElementById("correct_count").value = String(correctCount);
+  document.getElementById("incorrect_count").value = String(incorrectCount);
+  document.getElementById("attempted_count").value = String(attemptedCount);
+
+  saveState();
+}
+
+async function submitToNetlify(){
+  stopAutoScroll();
+  if(!studentIdEl.value.trim() || !treeNameEl.value || !dateEl.value){
+    alert("Please fill Student ID, Tree Name, and Date before submitting.");
+    return;
+  }
+  const ok = confirm("Are you sure you want to submit?");
+  if(!ok) return;
+
+  buildAssessmentHiddens();
+
+  const data = new FormData(form);
+  const body = new URLSearchParams();
+  for(const pair of data.entries()){
+    body.append(pair[0], pair[1]);
+  }
+
+  try{
+    await fetch("/", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString()
+    });
+    showToast("Submitted. Thank you!");
+  }catch(err){
+    showToast("Offline or blocked. Please try again.");
+  }
+}
+
+document.getElementById("submit_btn").addEventListener("click", submitToNetlify);
+document.getElementById("submit_btn_top").addEventListener("click", submitToNetlify);
+form.addEventListener("submit", (e) => { e.preventDefault(); submitToNetlify(); });
+
+studentIdEl.addEventListener("input", saveState);
+treeNameEl.addEventListener("change", saveState);
+dateEl.addEventListener("change", saveState);
+
+// Boot
+loadState();
+clampPageIndex();
+ensurePageTokens();
+render();
+</script>
+</body>
+</html>
